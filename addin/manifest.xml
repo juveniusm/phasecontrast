@@ -8,7 +8,7 @@
   <ProviderName>Juvenius Martin</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Phase Contrast" />
-  <Description DefaultValue="Interactive phase-contrast MRI visualization. A bipolar gradient leaves stationary spins rephased to zero but gives moving spins a residual phase proportional to velocity (proportional to G, v, and T squared). See how that residual phase becomes a grayscale velocity map and wraps to the opposite shade (aliasing) once flow exceeds the VENC." />
+  <Description DefaultValue="Interactive phase-contrast MRI: a bipolar gradient rephases stationary spins to zero but gives moving spins a residual phase (proportional to G, v, T squared) that becomes a grayscale velocity map and aliases once flow exceeds VENC." />
   <IconUrl DefaultValue="https://juveniusm.github.io/phasecontrast/addin/icon-64.png" />
   <HighResolutionIconUrl DefaultValue="https://juveniusm.github.io/phasecontrast/addin/icon-128.png" />
   <SupportUrl DefaultValue="https://github.com/juveniusm/phasecontrast" />
