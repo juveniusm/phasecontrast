@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bipolar Gradient Phase Encoding</title>
+<style>
+  :root{
+    --bg-grad-1:#eef7f1;
+    --bg-grad-2:#d8ece2;
+    --bg-grad-3:#c4e4d5;
+    --panel-bg:rgba(255,255,255,0.55);
+    --border:rgba(44,110,107,0.20);
+    --text:#1f3a52;
+    --heading:#2C6E6B;
+    --muted:#5e8079;
+    --blue:#2F7E9B;
+    --pink:#C9477E;
+    --track:#bcd9d2;
+    --accent:#2C7A79;
+    --thumb-ring:#eef7f1;
+    --canvas-bg:rgba(255,255,255,0.50);
+    --btn-bg:rgba(255,255,255,0.65);
+    --btn-hover:rgba(255,255,255,0.92);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg-grad-1:#0f1f22;
+      --bg-grad-2:#112b29;
+      --bg-grad-3:#0c1d20;
+      --panel-bg:rgba(255,255,255,0.06);
+      --border:rgba(255,255,255,0.12);
+      --text:#e8f3ee;
+      --heading:#7fd0cd;
+      --muted:#9fc0b8;
+      --blue:#6FB6D6;
+      --pink:#F08FB4;
+      --track:#2f4a47;
+      --accent:#6fc2bf;
+      --thumb-ring:#0f1f22;
+      --canvas-bg:rgba(255,255,255,0.04);
+      --btn-bg:rgba(255,255,255,0.10);
+      --btn-hover:rgba(255,255,255,0.18);
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:linear-gradient(135deg, var(--bg-grad-1) 0%, var(--bg-grad-2) 55%, var(--bg-grad-3) 100%);
+    background-attachment:fixed;
+    min-height:100vh;
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:1180px;
+    margin:0 auto;
+    padding:14px 16px 20px;
+  }
+  h1{
+    font-size:17px;
+    font-weight:700;
+    margin:0 0 2px;
+    letter-spacing:.6px;
+    text-transform:uppercase;
+    color:var(--heading);
+  }
+  .sub{
+    font-size:12px;
+    color:var(--muted);
+    margin:0 0 12px;
+  }
+  .controls{
+    background:var(--panel-bg);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    margin-bottom:12px;
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
+  }
+  .sliders{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px 20px;
+  }
+  @media (max-width:620px){
+    .sliders{grid-template-columns:1fr;}
+  }
+  .slider-row{display:flex;flex-direction:column;gap:3px;}
+  .slider-row .top{
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .slider-row label{font-size:12px;color:var(--muted);}
+  .slider-row .val{
+    font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+    color:var(--text);
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:4px;border-radius:3px;
+    background:var(--track);outline:none;cursor:pointer;margin:6px 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:15px;height:15px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--thumb-ring);
+    cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:15px;height:15px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--thumb-ring);
+    cursor:pointer;border:none;
+  }
+  .divider{height:1px;background:var(--border);margin:12px 0;}
+  .playback{
+    display:flex;align-items:center;gap:12px;
+  }
+  .playbtn{
+    flex:0 0 auto;
+    width:36px;height:36px;border-radius:50%;
+    border:1px solid var(--border);
+    background:var(--btn-bg);
+    color:var(--accent);
+    font-size:14px;line-height:1;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:background .12s;
+  }
+  .playbtn:hover{background:var(--btn-hover);}
+  .timeline{flex:1 1 auto;}
+  .timereadout{
+    flex:0 0 auto;font-size:13px;font-weight:600;
+    font-variant-numeric:tabular-nums;color:var(--text);
+    min-width:70px;text-align:right;
+  }
+  .legend{
+    display:flex;align-items:center;gap:18px;margin-top:12px;flex-wrap:wrap;
+  }
+  .legend .item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
+  .legend .swatch{width:12px;height:12px;border-radius:3px;display:inline-block;}
+  .legend .sw-blue{background:var(--blue);}
+  .legend .sw-pink{background:var(--pink);}
+  .residual{
+    margin-left:auto;font-size:13px;color:var(--text);
+    font-variant-numeric:tabular-nums;
+  }
+  .residual b{font-weight:600;}
+  .canvas-row{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:stretch;
+  }
+  canvas{
+    display:block;height:460px;min-width:0;
+    border:1px solid var(--border);border-radius:10px;
+    background:var(--canvas-bg);
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
+  }
+  #c{flex:2 1 520px;}
+  #c2{flex:1 1 300px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Bipolar Gradient Phase Encoding</h1>
+  <p class="sub">How a bipolar gradient encodes velocity in phase-contrast MRI — stationary tissue rephases to zero, moving spins keep a residual phase that becomes pixel brightness in the velocity map, and wraps to the opposite shade once flow exceeds VENC (aliasing).</p>
+
+  <div class="controls">
+    <div class="sliders">
+      <div class="slider-row">
+        <div class="top"><label>Gradient magnitude (G)</label><span class="val" id="valG">3.00</span></div>
+        <input type="range" id="ctlG" min="1" max="5" step="0.5" value="3">
+      </div>
+      <div class="slider-row">
+        <div class="top"><label>Lobe duration (T)</label><span class="val" id="valT">2.50</span></div>
+        <input type="range" id="ctlT" min="1" max="4" step="0.5" value="2.5">
+      </div>
+      <div class="slider-row">
+        <div class="top"><label>Proton velocity (v)</label><span class="val" id="valV">3.00</span></div>
+        <input type="range" id="ctlV" min="0" max="5" step="0.5" value="3">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="playback">
+      <button class="playbtn" id="playBtn" aria-label="Play">&#9654;</button>
+      <input type="range" class="timeline" id="timeline" min="0" max="5" step="0.01" value="0">
+      <span class="timereadout" id="timeReadout">t = 0.00</span>
+    </div>
+
+    <div class="legend">
+      <div class="item"><span class="swatch sw-blue"></span> Stationary</div>
+      <div class="item"><span class="swatch sw-pink"></span> Moving</div>
+      <div class="residual">Residual phase: <b id="residualOut">0.00 rad</b></div>
+    </div>
+  </div>
+
+  <div class="canvas-row">
+    <canvas id="c"></canvas>
+    <canvas id="c2"></canvas>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- physics constants ----
+  var GAMMA = 1;
+  var SC = 0.05;
+  var X0 = 3;
+
+  // ---- state ----
+  var state = { G:3.0, T:2.5, v:3.0, t:0, playing:false };
+
+  // ---- palette ----
+  function makePalette(dark){
+    if(dark){
+      return {
+        text:'#e8f3ee', muted:'#9fc0b8', heading:'#7fd0cd',
+        blue:'#6FB6D6', blueFill:'rgba(111,182,214,0.12)', blueArc:'rgba(111,182,214,0.24)',
+        pink:'#F08FB4', pinkFill:'rgba(240,143,180,0.12)', pinkArc:'rgba(240,143,180,0.24)',
+        green:'#9CCB63', greenFill:'rgba(156,203,99,0.22)',
+        red:'#F0938A', redFill:'rgba(240,147,138,0.24)',
+        sectionBg:'rgba(255,255,255,0.05)', axis:'#5d7a76', tick:'#3f5854'
+      };
+    }
+    return {
+      text:'#1f3a52', muted:'#5e8079', heading:'#2C6E6B',
+      blue:'#2F7E9B', blueFill:'rgba(47,126,155,0.10)', blueArc:'rgba(47,126,155,0.20)',
+      pink:'#C9477E', pinkFill:'rgba(201,71,126,0.10)', pinkArc:'rgba(201,71,126,0.20)',
+      green:'#5E9A33', greenFill:'rgba(94,154,51,0.20)',
+      red:'#D8604F', redFill:'rgba(216,96,79,0.22)',
+      sectionBg:'rgba(255,255,255,0.42)', axis:'#8aa5a0', tick:'#b3ccc4'
+    };
+  }
+  var darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+  var pal = makePalette(darkMQ.matches);
+  if(darkMQ.addEventListener){
+    darkMQ.addEventListener('change', function(e){ pal = makePalette(e.matches); draw(); });
+  } else if(darkMQ.addListener){
+    darkMQ.addListener(function(e){ pal = makePalette(e.matches); draw(); });
+  }
+
+  // ---- physics functions ----
+  function phaseStat(t, G, T){
+    if(t <= T) return SC*G*X0*t;
+    return SC*G*X0*(2*T - t);
+  }
+  function phaseMov(t, G, T, v){
+    if(t <= T) return SC*G*(X0*t + v*t*t/2);
+    var phiT = SC*G*(X0*T + v*T*T/2);
+    return phiT - SC*G*(X0*(t-T) + v*(t*t - T*T)/2);
+  }
+  function posMov(t, v){ return X0 + v*t; }
+  function residual(G, T, v){ return -SC*G*v*T*T; }
+  function wrapPhase(x){
+    var p = x % (2*Math.PI);
+    if(p > Math.PI) p -= 2*Math.PI;
+    if(p <= -Math.PI) p += 2*Math.PI;
+    return p;
+  }
+
+  function fmt(x){ return (Math.abs(x) < 0.005 ? 0 : x).toFixed(2); }
+
+  // ---- DOM ----
+  var canvas = document.getElementById('c');
+  var canvas2 = document.getElementById('c2');
+  var ctxL = canvas.getContext('2d');
+  var ctxR = canvas2.getContext('2d');
+  var ctx = ctxL;             // active drawing context (helpers draw to this)
+  var W = 0, W2 = 0, H = 460;
+
+  var ctlG = document.getElementById('ctlG');
+  var ctlT = document.getElementById('ctlT');
+  var ctlV = document.getElementById('ctlV');
+  var valG = document.getElementById('valG');
+  var valT = document.getElementById('valT');
+  var valV = document.getElementById('valV');
+  var timeline = document.getElementById('timeline');
+  var timeReadout = document.getElementById('timeReadout');
+  var playBtn = document.getElementById('playBtn');
+  var residualOut = document.getElementById('residualOut');
+
+  // ---- canvas sizing (high-DPI) ----
+  function sizeCanvas(cv, c){
+    var rect = cv.getBoundingClientRect();
+    var w = rect.width;
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(H * dpr);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return w;
+  }
+  function setupCanvas(){
+    W  = sizeCanvas(canvas,  ctxL);
+    W2 = sizeCanvas(canvas2, ctxR);
+  }
+
+  // ---- helpers ----
+  function dashedLine(x1,y1,x2,y2,color,dash){
+    ctx.save();
+    ctx.setLineDash(dash || [4,4]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function text(str,x,y,color,font,align,baseline){
+    ctx.fillStyle = color;
+    ctx.font = font || '11px sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = baseline || 'alphabetic';
+    ctx.fillText(str,x,y);
+  }
+
+  var MARGIN_L = 46, MARGIN_R = 18;
+
+  // ============ DRAW ============
+  function draw(){
+    ctx = ctxL; drawLeft();
+    ctx = ctxR; drawRight();
+  }
+
+  function drawLeft(){
+    var G = state.G, T = state.T, v = state.v, t = state.t;
+    var total = 2*T;
+    var plotW = W - MARGIN_L - MARGIN_R;
+
+    ctx.clearRect(0,0,W,H);
+
+    // -------- Section 1: gradient waveform --------
+    var S1 = { x:MARGIN_L, y:14, w:plotW, h:82 };
+    ctx.fillStyle = pal.sectionBg;
+    roundRect(8, 8, W-16, S1.h+8, 8); ctx.fill();
+
+    text('Bipolar gradient  G(t)', 12, 20, pal.muted, '11px sans-serif', 'left', 'middle');
+
+    var zeroY = S1.y + S1.h/2 + 4;
+    var barMax = S1.h/2 - 12;
+    var barH = (G/5) * barMax;
+    var tx1 = function(tt){ return S1.x + (tt/total)*S1.w; };
+
+    // zero line
+    ctx.strokeStyle = pal.axis; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(S1.x, zeroY); ctx.lineTo(S1.x+S1.w, zeroY); ctx.stroke();
+
+    // lobe 1 (+G) green, above
+    ctx.fillStyle = pal.greenFill; ctx.strokeStyle = pal.green; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(tx1(0), zeroY - barH, tx1(T)-tx1(0), barH);
+    ctx.fill(); ctx.stroke();
+
+    // lobe 2 (-G) red, below
+    ctx.fillStyle = pal.redFill; ctx.strokeStyle = pal.red;
+    ctx.beginPath();
+    ctx.rect(tx1(T), zeroY, tx1(total)-tx1(T), barH);
+    ctx.fill(); ctx.stroke();
+
+    // y labels +G / -G
+    text('+G', S1.x-6, zeroY-barH, pal.green, '11px sans-serif', 'right', 'middle');
+    text('−G', S1.x-6, zeroY+barH, pal.red, '11px sans-serif', 'right', 'middle');
+
+    // x labels
+    text('0', tx1(0), zeroY+barMax+18, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('T', tx1(T), zeroY+barMax+18, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('2T', tx1(total), zeroY+barMax+18, pal.muted, '11px sans-serif', 'center', 'middle');
+
+    // time cursor
+    dashedLine(tx1(t), S1.y, tx1(t), S1.y+S1.h, pal.text, [4,3]);
+
+    // -------- Section 2: phase dials --------
+    var S2 = { y:108, h:200 };
+    var r = 60;
+    var cyD = S2.y + 86;
+    var cxL = W*0.30, cxR = W*0.70;
+
+    var pStat = phaseStat(t, G, T);
+    var pMov  = phaseMov(t, G, T, v);
+
+    drawDial(cxL, cyD, r, pStat, pal.blue, pal.blueArc,
+             'Stationary proton', X0);
+    drawDial(cxR, cyD, r, pMov, pal.pink, pal.pinkArc,
+             'Moving proton', posMov(t, v));
+
+    // -------- Section 3: phase vs time --------
+    var S3 = { x:MARGIN_L, y:322, w:plotW, h:116 };
+    ctx.fillStyle = pal.sectionBg;
+    roundRect(8, S3.y-6, W-16, S3.h+4, 8); ctx.fill();
+
+    var ptop = S3.y + 6, pbot = S3.y + S3.h - 20;
+    var tx3 = function(tt){ return S3.x + (tt/total)*S3.w; };
+
+    // auto-scale over full range
+    var yMin = 0, yMax = 0, steps = 160, i, tt, a, b;
+    for(i=0;i<=steps;i++){
+      tt = i/steps*total;
+      a = phaseStat(tt,G,T); b = phaseMov(tt,G,T,v);
+      if(a<yMin)yMin=a; if(a>yMax)yMax=a;
+      if(b<yMin)yMin=b; if(b>yMax)yMax=b;
+    }
+    var padv = (yMax-yMin)*0.15; if(padv < 0.4) padv = 0.4;
+    yMin -= padv; yMax += padv;
+    var py = function(p){ return ptop + (yMax - p)/(yMax-yMin)*(pbot-ptop); };
+
+    // axes
+    ctx.strokeStyle = pal.axis; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(S3.x, ptop); ctx.lineTo(S3.x, pbot);      // y axis
+    ctx.lineTo(S3.x+S3.w, pbot);                          // x axis
+    ctx.stroke();
+
+    // dashed zero line + lobe boundary
+    dashedLine(S3.x, py(0), S3.x+S3.w, py(0), pal.axis, [4,4]);
+    dashedLine(tx3(T), ptop, tx3(T), pbot, pal.axis, [3,4]);
+
+    // progressive curves
+    drawCurve(function(tt){return phaseStat(tt,G,T);}, pal.blue, 0.7, tx3, py, t, total);
+    drawCurve(function(tt){return phaseMov(tt,G,T,v);}, pal.pink, 1.0, tx3, py, t, total);
+
+    // residual line when reached end
+    if(t >= total - 1e-6){
+      var res = phaseMov(total,G,T,v);
+      dashedLine(S3.x, py(res), S3.x+S3.w, py(res), pal.pink, [5,4]);
+      text('residual: '+fmt(res)+' rad', S3.x+S3.w-2, py(res)-6,
+           pal.pink, '11px sans-serif', 'right', 'alphabetic');
+    }
+
+    // x tick labels
+    text('0', tx3(0), pbot+14, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('T', tx3(T), pbot+14, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('2T', tx3(total), pbot+14, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('time', S3.x+S3.w/2, pbot+30, pal.muted, '11px sans-serif', 'center', 'middle');
+
+    // y axis label (rotated)
+    ctx.save();
+    ctx.translate(14, (ptop+pbot)/2);
+    ctx.rotate(-Math.PI/2);
+    text('phase (rad)', 0, 0, pal.muted, '11px sans-serif', 'center', 'middle');
+    ctx.restore();
+  }
+
+  // ============ RIGHT PANEL: VENC / velocity map / aliasing ============
+  function drawRight(){
+    var G = state.G, T = state.T, v = state.v;
+    ctx.clearRect(0, 0, W2, H);
+    if(W2 < 2) return;
+
+    var mx = 16;
+    var venc    = Math.PI / (SC * G * T * T);     // velocity giving |phase| = pi
+    var phiTrue = Math.PI * (v / venc);           // encoded phase (polarity convention)
+    var pw      = wrapPhase(phiTrue);             // what the scanner actually measures
+    var apparentV = (pw / Math.PI) * venc;        // velocity the map displays
+    var aliased = Math.abs(phiTrue) > Math.PI + 1e-9;
+    var bright  = (pw + Math.PI) / (2*Math.PI);   // 0 = black .. 0.5 = gray .. 1 = white
+    var gray    = Math.max(0, Math.min(255, Math.round(bright * 255)));
+
+    // ---- R1: title + VENC readout ----
+    text('VELOCITY MAP & VENC', mx, 24, pal.heading, 'bold 13px sans-serif', 'left', 'middle');
+    text('brightness encodes velocity', mx, 42, pal.muted, '11px sans-serif', 'left', 'middle');
+    text('VENC = ' + fmt(venc), mx, 72, pal.text, 'bold 22px sans-serif', 'left', 'middle');
+    text('±π phase at v = ±VENC  —  set by G and T', mx, 92, pal.muted, '11px sans-serif', 'left', 'middle');
+
+    // ---- R2: grayscale velocity-map voxel ----
+    var sq = 100, cxv = W2/2, topv = 116;
+    text('Velocity-map voxel', cxv, topv - 8, pal.muted, '11px sans-serif', 'center', 'alphabetic');
+    ctx.fillStyle = 'rgb('+gray+','+gray+','+gray+')';
+    roundRect(cxv - sq/2, topv, sq, sq, 8); ctx.fill();
+    ctx.strokeStyle = pal.tick; ctx.lineWidth = 1.2;
+    roundRect(cxv - sq/2, topv, sq, sq, 8); ctx.stroke();
+    if(aliased){
+      var bw = 96, bh = 22, bx = cxv - bw/2, by = topv + sq/2 - bh/2;
+      ctx.fillStyle = pal.red;
+      roundRect(bx, by, bw, bh, 11); ctx.fill();
+      text('⚠ ALIASED', cxv, by + bh/2 + 1, '#ffffff', 'bold 12px sans-serif', 'center', 'middle');
+    }
+    text('apparent v = ' + fmt(apparentV), cxv, topv + sq + 16, pal.text, '12px sans-serif', 'center', 'middle');
+
+    // ---- R3: grayscale scale bar (-VENC .. 0 .. +VENC) ----
+    var barY = topv + sq + 44, bx0 = mx + 6, bx1 = W2 - mx - 6, barH = 18;
+    var grad = ctx.createLinearGradient(bx0, 0, bx1, 0);
+    grad.addColorStop(0, '#000000');
+    grad.addColorStop(0.5, '#808080');
+    grad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx0, barY, bx1 - bx0, barH);
+    ctx.strokeStyle = pal.tick; ctx.lineWidth = 1;
+    ctx.strokeRect(bx0, barY, bx1 - bx0, barH);
+    text('−VENC', bx0, barY + barH + 13, pal.muted, '11px sans-serif', 'left', 'middle');
+    text('0', (bx0+bx1)/2, barY + barH + 13, pal.muted, '11px sans-serif', 'center', 'middle');
+    text('+VENC', bx1, barY + barH + 13, pal.muted, '11px sans-serif', 'right', 'middle');
+    // apparent-velocity marker
+    var mapV = function(val){ return bx0 + (val + venc)/(2*venc) * (bx1 - bx0); };
+    var mxp = mapV(apparentV);
+    ctx.fillStyle = aliased ? pal.red : pal.blue;
+    ctx.beginPath();
+    ctx.moveTo(mxp, barY - 2);
+    ctx.lineTo(mxp - 6, barY - 11);
+    ctx.lineTo(mxp + 6, barY - 11);
+    ctx.closePath(); ctx.fill();
+
+    // ---- R4: measured-vs-true velocity (the wrap / aliasing curve) ----
+    var pX0 = mx + 26, pX1 = W2 - mx - 6;
+    var pTop = barY + barH + 34, pBot = H - 26;
+    var vMax = parseFloat(ctlV.max) || 5;
+    var tX = function(tv){ return pX0 + (tv / vMax) * (pX1 - pX0); };
+    var mY = function(mv){ return (pTop+pBot)/2 - (mv / venc) * ((pBot-pTop)/2); };
+
+    ctx.strokeStyle = pal.axis; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pX0, pTop); ctx.lineTo(pX0, pBot); ctx.lineTo(pX1, pBot);
+    ctx.stroke();
+    dashedLine(pX0, mY(0), pX1, mY(0), pal.axis, [3,3]);
+    if(venc <= vMax){
+      dashedLine(tX(venc), pTop, tX(venc), pBot, pal.red, [3,3]);
+      text('VENC', tX(venc), pTop - 4, pal.red, '10px sans-serif', 'center', 'alphabetic');
+    }
+    // identity reference (measured = true) up to the first wrap
+    ctx.save();
+    ctx.strokeStyle = pal.muted; ctx.globalAlpha = 0.5; ctx.setLineDash([2,3]); ctx.lineWidth = 1;
+    var vid = Math.min(venc, vMax);
+    ctx.beginPath(); ctx.moveTo(tX(0), mY(0)); ctx.lineTo(tX(vid), mY(vid)); ctx.stroke();
+    ctx.restore();
+    // sawtooth measured curve
+    ctx.strokeStyle = pal.blue; ctx.lineWidth = 2;
+    ctx.beginPath();
+    var steps = 240, started = false, prevMv = 0;
+    for(var i=0;i<=steps;i++){
+      var tv = i/steps * vMax;
+      var mv = (wrapPhase(Math.PI*(tv/venc)) / Math.PI) * venc;
+      var X = tX(tv), Y = mY(mv);
+      if(!started){ ctx.moveTo(X,Y); started = true; }
+      else if(Math.abs(mv - prevMv) > venc){ ctx.stroke(); ctx.beginPath(); ctx.moveTo(X,Y); }
+      else ctx.lineTo(X,Y);
+      prevMv = mv;
+    }
+    ctx.stroke();
+    // current operating point
+    ctx.fillStyle = aliased ? pal.red : pal.blue;
+    ctx.beginPath(); ctx.arc(tX(Math.min(v,vMax)), mY(apparentV), 4, 0, 2*Math.PI); ctx.fill();
+    // axis labels
+    text('true v', (pX0+pX1)/2, pBot + 14, pal.muted, '11px sans-serif', 'center', 'middle');
+    ctx.save();
+    ctx.translate(pX0 - 16, (pTop+pBot)/2);
+    ctx.rotate(-Math.PI/2);
+    text('measured v', 0, 0, pal.muted, '10px sans-serif', 'center', 'middle');
+    ctx.restore();
+  }
+
+  function drawCurve(fn, color, alpha, tx, py, tNow, total){
+    var steps = 200, i, tt, started=false, X, Y;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for(i=0;i<=steps;i++){
+      tt = i/steps*total;
+      if(tt > tNow + 1e-9) break;
+      X = tx(tt); Y = py(fn(tt));
+      if(!started){ ctx.moveTo(X,Y); started=true; } else ctx.lineTo(X,Y);
+    }
+    var Xe = tx(tNow), Ye = py(fn(tNow));
+    if(started) ctx.lineTo(Xe,Ye); else ctx.moveTo(Xe,Ye);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // leading dot
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(Xe, Ye, 3.5, 0, 2*Math.PI); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDial(cx, cy, r, phase, color, arcFill, label, posVal){
+    // title
+    text(label, cx, cy - r - 16, color, '12px sans-serif', 'center', 'middle');
+
+    // wedge fill from 12 o'clock (-PI/2) to current angle
+    var startA = -Math.PI/2;
+    var endA = -Math.PI/2 + phase;
+    ctx.save();
+    ctx.fillStyle = arcFill;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, startA, endA, phase < 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // circle outline
+    ctx.strokeStyle = pal.tick; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2*Math.PI); ctx.stroke();
+
+    // 12 ticks
+    ctx.strokeStyle = pal.tick; ctx.lineWidth = 1;
+    for(var k=0;k<12;k++){
+      var ta = k*Math.PI/6 - Math.PI/2;
+      var ix = cx + (r-6)*Math.cos(ta), iy = cy + (r-6)*Math.sin(ta);
+      var ox = cx + r*Math.cos(ta),     oy = cy + r*Math.sin(ta);
+      ctx.beginPath(); ctx.moveTo(ix,iy); ctx.lineTo(ox,oy); ctx.stroke();
+    }
+
+    // arrow
+    var tipX = cx + (r-4)*Math.cos(endA);
+    var tipY = cy + (r-4)*Math.sin(endA);
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // arrowhead
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - 11*Math.cos(endA - 0.42), tipY - 11*Math.sin(endA - 0.42));
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - 11*Math.cos(endA + 0.42), tipY - 11*Math.sin(endA + 0.42));
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+
+    // center dot
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 2*Math.PI); ctx.fill();
+
+    // readouts
+    text('φ = '+fmt(phase)+' rad', cx, cy + r + 20, pal.text,
+         '12px sans-serif', 'center', 'middle');
+    text('x = '+fmt(posVal), cx, cy + r + 37, pal.muted,
+         '11px sans-serif', 'center', 'middle');
+  }
+
+  function roundRect(x,y,w,h,rad){
+    ctx.beginPath();
+    ctx.moveTo(x+rad,y);
+    ctx.arcTo(x+w,y,x+w,y+h,rad);
+    ctx.arcTo(x+w,y+h,x,y+h,rad);
+    ctx.arcTo(x,y+h,x,y,rad);
+    ctx.arcTo(x,y,x+w,y,rad);
+    ctx.closePath();
+  }
+
+  // ============ UI sync ============
+  function updateResidualOut(){
+    residualOut.textContent = fmt(residual(state.G, state.T, state.v)) + ' rad';
+  }
+  function syncTimeline(){
+    timeline.value = state.t;
+    timeReadout.textContent = 't = ' + fmt(state.t);
+  }
+  function updatePlayBtn(){
+    playBtn.innerHTML = state.playing ? '&#10074;&#10074;' : '&#9654;';
+    playBtn.setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
+  }
+  function setTimelineRange(){
+    timeline.max = (2*state.T).toFixed(2);
+    if(state.t > 2*state.T) state.t = 2*state.T;
+  }
+
+  // sliders
+  ctlG.addEventListener('input', function(){
+    state.G = parseFloat(this.value); valG.textContent = state.G.toFixed(2);
+    updateResidualOut(); draw();
+  });
+  ctlT.addEventListener('input', function(){
+    state.T = parseFloat(this.value); valT.textContent = state.T.toFixed(2);
+    setTimelineRange(); updateResidualOut(); syncTimeline(); draw();
+  });
+  ctlV.addEventListener('input', function(){
+    state.v = parseFloat(this.value); valV.textContent = state.v.toFixed(2);
+    updateResidualOut(); draw();
+  });
+
+  // timeline scrub
+  timeline.addEventListener('input', function(){
+    if(state.playing){ pause(); }
+    state.t = parseFloat(this.value);
+    timeReadout.textContent = 't = ' + fmt(state.t);
+    draw();
+  });
+
+  // ---- playback ----
+  var rafId = null, lastTs = null;
+  var SPEED = 1.25; // units per real second (full 0..2T sweep in 2T*0.8 s)
+
+  function play(){
+    if(state.t >= 2*state.T - 1e-6){ state.t = 0; }
+    state.playing = true; lastTs = null; updatePlayBtn();
+    rafId = requestAnimationFrame(tick);
+  }
+  function pause(){
+    state.playing = false; updatePlayBtn();
+    if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
+  }
+  function tick(ts){
+    if(!state.playing) return;
+    if(lastTs === null) lastTs = ts;
+    var dt = (ts - lastTs)/1000; lastTs = ts;
+    state.t += dt * SPEED;
+    if(state.t >= 2*state.T){
+      state.t = 2*state.T;
+      state.playing = false; updatePlayBtn(); rafId = null;
+    }
+    syncTimeline(); draw();
+    if(state.playing) rafId = requestAnimationFrame(tick);
+  }
+  playBtn.addEventListener('click', function(){
+    if(state.playing) pause(); else play();
+  });
+
+  // ---- resize ----
+  var resizeTimer = null;
+  window.addEventListener('resize', function(){
+    if(resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ setupCanvas(); draw(); }, 60);
+  });
+
+  // ---- init ----
+  function init(){
+    valG.textContent = state.G.toFixed(2);
+    valT.textContent = state.T.toFixed(2);
+    valV.textContent = state.v.toFixed(2);
+    setTimelineRange();
+    updateResidualOut();
+    syncTimeline();
+    setupCanvas();
+    draw();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
