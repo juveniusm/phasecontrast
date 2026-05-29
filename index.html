@@ -6,6 +6,7 @@
 <title>Bipolar Gradient Phase Encoding</title>
 <style>
   :root{
+    color-scheme: light;       /* always light — designed around the light conference theme */
     --bg-grad-1:#eef7f1;
     --bg-grad-2:#d8ece2;
     --bg-grad-3:#c4e4d5;
@@ -22,26 +23,6 @@
     --canvas-bg:rgba(255,255,255,0.50);
     --btn-bg:rgba(255,255,255,0.65);
     --btn-hover:rgba(255,255,255,0.92);
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg-grad-1:#0f1f22;
-      --bg-grad-2:#112b29;
-      --bg-grad-3:#0c1d20;
-      --panel-bg:rgba(255,255,255,0.06);
-      --border:rgba(255,255,255,0.12);
-      --text:#e8f3ee;
-      --heading:#7fd0cd;
-      --muted:#9fc0b8;
-      --blue:#6FB6D6;
-      --pink:#F08FB4;
-      --track:#2f4a47;
-      --accent:#6fc2bf;
-      --thumb-ring:#0f1f22;
-      --canvas-bg:rgba(255,255,255,0.04);
-      --btn-bg:rgba(255,255,255,0.10);
-      --btn-hover:rgba(255,255,255,0.18);
-    }
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
@@ -239,13 +220,9 @@
       sectionBg:'rgba(255,255,255,0.42)', axis:'#8aa5a0', tick:'#b3ccc4'
     };
   }
-  var darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
-  var pal = makePalette(darkMQ.matches);
-  if(darkMQ.addEventListener){
-    darkMQ.addEventListener('change', function(e){ pal = makePalette(e.matches); draw(); });
-  } else if(darkMQ.addListener){
-    darkMQ.addListener(function(e){ pal = makePalette(e.matches); draw(); });
-  }
+  // Always render in light mode (designed around the light conference theme),
+  // regardless of the host OS / PowerPoint dark-mode setting.
+  var pal = makePalette(false);
 
   // ---- physics functions ----
   function phaseStat(t, G, T){
